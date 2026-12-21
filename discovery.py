@@ -17,15 +17,20 @@ def local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
-def safe_endpoint(raw: str) -> tuple[str, str] | None:
-    parsed = urlsplit(raw)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+def safe_endpoint(raw: str) -> tuple[str, str, str, int, bool] | None:
+    try:
+        parsed = urlsplit(raw)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            return None
+        hostname = parsed.hostname
+        if ":" in hostname and not hostname.startswith("["):
+            hostname = f"[{hostname}]"
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        host = f"{hostname}:{port}"
+        endpoint = urlunsplit((parsed.scheme, host, parsed.path, "", ""))
+        return hostname, host, endpoint, port, parsed.scheme == "https"
+    except ValueError:
         return None
-    host = parsed.hostname
-    if parsed.port:
-        host = f"{host}:{parsed.port}"
-    endpoint = urlunsplit((parsed.scheme, host, parsed.path, "", ""))
-    return host, endpoint
 
 
 def decode_scope(scopes: str, kind: str) -> str | None:
@@ -36,7 +41,7 @@ def decode_scope(scopes: str, kind: str) -> str | None:
     return None
 
 
-def discover_onvif(timeout_seconds: float = 2.5) -> list[dict[str, str | None]]:
+def discover_onvif(timeout_seconds: float = 2.5) -> list[dict[str, str | int | bool | None]]:
     message_id = f"urn:uuid:{uuid.uuid4()}"
     probe = f'''<?xml version="1.0" encoding="UTF-8"?>
 <e:Envelope xmlns:e="http://www.w3.org/2003/05/soap-envelope"
@@ -44,7 +49,7 @@ def discover_onvif(timeout_seconds: float = 2.5) -> list[dict[str, str | None]]:
  <e:Header><w:MessageID>{message_id}</w:MessageID><w:To>urn:schemas-xmlsoap-org:ws:2005:04:discovery</w:To><w:Action>{WSD}/Probe</w:Action></e:Header>
  <e:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></e:Body>
 </e:Envelope>'''.encode("utf-8")
-    found: dict[str, dict[str, str | None]] = {}
+    found: dict[str, dict[str, str | int | bool | None]] = {}
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP) as sock:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind(("", 0))
@@ -75,14 +80,17 @@ def discover_onvif(timeout_seconds: float = 2.5) -> list[dict[str, str | None]]:
                     scopes = item.text.strip()
                 elif name == "Address" and item.text and not endpoint_id:
                     endpoint_id = item.text.strip()
-            candidate = next((safe_endpoint(value) for value in xaddrs.split() if safe_endpoint(value)), None)
+            candidate = next((endpoint for value in xaddrs.split() if (endpoint := safe_endpoint(value)) is not None), None)
             if candidate is None:
                 continue
-            host, endpoint = candidate
+            hostname, host, endpoint, port, use_https = candidate
             key = endpoint_id or endpoint
             found[key] = {
                 "host": host,
+                "hostname": hostname,
                 "endpoint": endpoint,
+                "port": port,
+                "use_https": use_https,
                 "name": decode_scope(scopes, "name"),
                 "hardware": decode_scope(scopes, "hardware"),
             }
