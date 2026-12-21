@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from ai import PerceptionEngine, face_blurrer
 from discovery import discover_onvif
+from onvif_control import cancel_pending, get_profiles, stream_for_profile
 
 app = FastAPI(title="Open Camera Viewer")
 ROOT = Path(__file__).resolve().parent
@@ -57,6 +58,19 @@ class ZoneInput(BaseModel):
         if self.x1 <= self.x0 or self.y1 <= self.y0:
             raise ValueError("Zone must have positive width and height")
         return self
+
+
+class OnvifProfilesInput(BaseModel):
+    host: Annotated[str, Field(min_length=1, max_length=255)]
+    port: Annotated[int, Field(ge=1, le=65535)]
+    username: Annotated[str, Field(max_length=255)] = ""
+    password: Annotated[str, Field(max_length=512)] = ""
+    use_https: bool = False
+
+
+class OnvifConnectInput(BaseModel):
+    pending_id: Annotated[str, Field(min_length=36, max_length=36)]
+    profile_token: Annotated[str, Field(min_length=1, max_length=512)]
 
 
 class CameraSession:
@@ -202,6 +216,43 @@ def onvif_discovery() -> dict:
         return {"devices": discover_onvif()}
     except OSError as error:
         raise HTTPException(status_code=503, detail="Local network discovery is unavailable on this network") from error
+
+
+@app.post("/api/onvif/profiles")
+def onvif_profiles(payload: OnvifProfilesInput) -> dict:
+    try:
+        pending_id, profiles = get_profiles(
+            host=payload.host,
+            port=payload.port,
+            username=payload.username,
+            password=payload.password,
+            use_https=payload.use_https,
+        )
+        return {"pending_id": pending_id, "profiles": profiles}
+    except Exception as error:
+        raise HTTPException(status_code=502, detail="Could not read ONVIF stream profiles. Check the device address, ONVIF settings, and credentials.") from None
+
+
+@app.post("/api/onvif/connect", status_code=201)
+def connect_onvif_profile(payload: OnvifConnectInput) -> dict:
+    try:
+        source, profile_name, host = stream_for_profile(payload.pending_id, payload.profile_token)
+    except ValueError as error:
+        cancel_pending(payload.pending_id)
+        raise HTTPException(status_code=400, detail=str(error)) from None
+    except Exception as error:
+        cancel_pending(payload.pending_id)
+        raise HTTPException(status_code=502, detail="Could not retrieve this ONVIF stream URI.") from None
+    camera_id = str(uuid.uuid4())
+    camera = CameraSession(camera_id, f"{host} · {profile_name}", source)
+    with _cameras_lock:
+        _cameras[camera_id] = camera
+    return public_camera(camera)
+
+
+@app.delete("/api/onvif/pending/{pending_id}", status_code=204)
+def cancel_onvif_pending(pending_id: str) -> None:
+    cancel_pending(pending_id)
 
 
 @app.get("/api/cameras")
