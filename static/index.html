@@ -18,7 +18,8 @@
 
   <main class="main">
     <header class="topbar"><div><div class="eyebrow">MONITORING</div><h1>Live cameras</h1></div><button class="primary" id="add-open"><span>＋</span> Add camera</button></header>
-    <section class="toolbar"><div class="live-indicator"><i></i> LIVE VIEW</div><div class="layout-note">Local video · person, vehicle and bike alerts</div></section>
+    <section class="toolbar"><div class="live-indicator"><i></i> LIVE VIEW</div><div class="toolbar-actions"><div class="layout-note">Local video · person, vehicle and bike alerts</div><button class="secondary" id="discover-button">Find ONVIF cameras</button></div></section>
+    <section class="discovery-panel" id="discovery-panel" hidden><div class="discovery-title"><strong>Devices on this network</strong><button class="close" id="discovery-close" aria-label="Close results">×</button></div><div id="discovery-results"></div></section>
     <div class="ai-banner" id="ai-banner" hidden></div>
     <section id="camera-grid" class="camera-grid" aria-live="polite"></section>
     <section class="empty-state" id="empty-state"><div class="empty-icon">◉</div><h2>Your monitoring view starts here</h2><p>Add an RTSP or RTSPS stream from a camera, DVR, or NVR. Credentials remain in memory until you remove the camera or close the app.</p><button class="primary" id="empty-add">＋ Add your first camera</button><div class="empty-tip">DVRs and NVRs often expose one stream URL per channel.</div></section>
