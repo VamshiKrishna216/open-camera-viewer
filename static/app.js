@@ -6,6 +6,8 @@ const sourceInput = document.querySelector("#camera-source");
 const errorBox = document.querySelector("#form-error");
 const aiBanner = document.querySelector("#ai-banner");
 const eventList = document.querySelector("#event-list");
+const discoveryPanel = document.querySelector("#discovery-panel");
+const discoveryResults = document.querySelector("#discovery-results");
 
 async function request(path, options) {
   const response = await fetch(path, options);
@@ -119,6 +121,7 @@ async function refreshEvents() {
 function openDialog() {
   errorBox.textContent = "";
   form.reset();
+  sourceInput.placeholder = "rtsp://user:password@camera-address/stream";
   dialog.showModal();
   document.querySelector("#camera-name").focus();
 }
@@ -128,6 +131,47 @@ document.querySelector("#empty-add").addEventListener("click", openDialog);
 document.querySelector("#dialog-close").addEventListener("click", () => dialog.close());
 document.querySelector("#cancel-add").addEventListener("click", () => dialog.close());
 document.querySelector("#events-nav").addEventListener("click", () => document.querySelector("#events-panel").scrollIntoView({ behavior: "smooth" }));
+document.querySelector("#discovery-close").addEventListener("click", () => { discoveryPanel.hidden = true; });
+document.querySelector("#discover-button").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  button.textContent = "Searching local network…";
+  discoveryPanel.hidden = false;
+  discoveryResults.textContent = "Sending an ONVIF discovery probe. This usually takes a few seconds.";
+  try {
+    const result = await request("/api/discovery");
+    if (!result.devices.length) {
+      discoveryResults.textContent = "No ONVIF cameras replied. Discovery usually works only when the computer and cameras share a subnet and multicast is allowed.";
+    } else {
+      discoveryResults.replaceChildren(...result.devices.map((device) => {
+        const row = document.createElement("div");
+        row.className = "discovery-row";
+        const detail = document.createElement("div");
+        detail.className = "discovery-detail";
+        const name = document.createElement("strong");
+        name.textContent = device.name || device.hardware || "ONVIF camera";
+        const address = document.createElement("span");
+        address.textContent = `${device.host}${device.hardware ? ` · ${device.hardware}` : ""}`;
+        detail.append(name, address);
+        const add = document.createElement("button");
+        add.className = "secondary";
+        add.textContent = "Add stream";
+        add.addEventListener("click", () => {
+          openDialog();
+          document.querySelector("#camera-name").value = device.name || device.hardware || device.host;
+          sourceInput.placeholder = `rtsp://user:password@${device.host}/channel-stream`;
+        });
+        row.append(detail, add);
+        return row;
+      }));
+    }
+  } catch (error) {
+    discoveryResults.textContent = `Discovery failed: ${error.message}`;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Find ONVIF cameras";
+  }
+});
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
