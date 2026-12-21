@@ -3,3 +3,4 @@ uvicorn[standard]>=0.34,<1
 opencv-python-headless>=4.10,<5
 openvino>=2025.0,<2027
 numpy>=1.26,<3
+defusedxml>=0.7.1,<1
