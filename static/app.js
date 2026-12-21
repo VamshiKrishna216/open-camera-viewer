@@ -8,6 +8,9 @@ const aiBanner = document.querySelector("#ai-banner");
 const eventList = document.querySelector("#event-list");
 const discoveryPanel = document.querySelector("#discovery-panel");
 const discoveryResults = document.querySelector("#discovery-results");
+const onvifDialog = document.querySelector("#onvif-dialog");
+const onvifProfiles = document.querySelector("#onvif-profiles");
+let onvifPendingId = null;
 
 async function request(path, options) {
   const response = await fetch(path, options);
@@ -155,12 +158,8 @@ document.querySelector("#discover-button").addEventListener("click", async (even
         detail.append(name, address);
         const add = document.createElement("button");
         add.className = "secondary";
-        add.textContent = "Add stream";
-        add.addEventListener("click", () => {
-          openDialog();
-          document.querySelector("#camera-name").value = device.name || device.hardware || device.host;
-          sourceInput.placeholder = `rtsp://user:password@${device.host}/channel-stream`;
-        });
+        add.textContent = "Connect ONVIF";
+        add.addEventListener("click", () => openOnvifDialog(device));
         row.append(detail, add);
         return row;
       }));
@@ -170,6 +169,102 @@ document.querySelector("#discover-button").addEventListener("click", async (even
   } finally {
     button.disabled = false;
     button.textContent = "Find ONVIF cameras";
+  }
+});
+
+function openOnvifDialog(device) {
+  onvifPendingId = null;
+  document.querySelector("#onvif-form").reset();
+  document.querySelector("#onvif-host").value = device.hostname || device.host;
+  document.querySelector("#onvif-port").value = device.port || 80;
+  document.querySelector("#onvif-https").checked = Boolean(device.use_https);
+  document.querySelector("#onvif-error").textContent = "";
+  onvifProfiles.replaceChildren();
+  onvifProfiles.hidden = true;
+  const submit = document.querySelector("#onvif-submit");
+  submit.hidden = false;
+  submit.textContent = "Read stream profiles";
+  onvifDialog.showModal();
+  document.querySelector("#onvif-username").focus();
+}
+
+async function clearOnvifPending() {
+  if (!onvifPendingId) return;
+  const pending = onvifPendingId;
+  onvifPendingId = null;
+  try { await request(`/api/onvif/pending/${encodeURIComponent(pending)}`, { method: "DELETE" }); } catch {}
+}
+
+document.querySelector("#onvif-close").addEventListener("click", () => { void clearOnvifPending(); onvifDialog.close(); });
+document.querySelector("#onvif-cancel").addEventListener("click", () => { void clearOnvifPending(); onvifDialog.close(); });
+onvifDialog.addEventListener("close", () => {
+  void clearOnvifPending();
+  document.querySelector("#onvif-password").value = "";
+  document.querySelector("#onvif-username").value = "";
+});
+
+document.querySelector("#onvif-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  await clearOnvifPending();
+  const button = document.querySelector("#onvif-submit");
+  const error = document.querySelector("#onvif-error");
+  button.disabled = true;
+  error.textContent = "";
+  onvifProfiles.replaceChildren();
+  onvifProfiles.hidden = true;
+  try {
+    const result = await request("/api/onvif/profiles", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        host: document.querySelector("#onvif-host").value,
+        port: Number(document.querySelector("#onvif-port").value),
+        username: document.querySelector("#onvif-username").value,
+        password: document.querySelector("#onvif-password").value,
+        use_https: document.querySelector("#onvif-https").checked,
+      }),
+    });
+    onvifPendingId = result.pending_id;
+    const title = document.createElement("strong");
+    title.className = "profiles-title";
+    title.textContent = "Choose a stream profile";
+    onvifProfiles.append(title);
+    for (const profile of result.profiles) {
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.className = "profile-choice";
+      const profileLabel = document.createElement("span");
+      profileLabel.textContent = profile.name || "Stream profile";
+      const resolution = document.createElement("small");
+      resolution.textContent = profile.width && profile.height ? `${profile.width} × ${profile.height}` : "Resolution not reported";
+      choice.append(profileLabel, resolution);
+      choice.addEventListener("click", async () => {
+        choice.disabled = true;
+        error.textContent = "Connecting stream…";
+        try {
+          await request("/api/onvif/connect", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pending_id: onvifPendingId, profile_token: profile.token }),
+          });
+          onvifPendingId = null;
+          onvifDialog.close();
+          await refresh();
+        } catch (connectError) {
+          onvifPendingId = null;
+          error.textContent = connectError.message;
+          choice.disabled = false;
+          document.querySelector("#onvif-submit").hidden = false;
+        }
+      });
+      onvifProfiles.append(choice);
+    }
+    onvifProfiles.hidden = false;
+    button.hidden = true;
+  } catch (profileError) {
+    error.textContent = profileError.message;
+  } finally {
+    button.disabled = false;
   }
 });
 
