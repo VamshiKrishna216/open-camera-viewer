@@ -36,6 +36,19 @@
       <div class="form-actions"><button type="button" class="secondary" id="cancel-add">Cancel</button><button type="submit" class="primary" id="submit-camera">Connect stream</button></div>
     </form>
   </dialog>
+  <dialog id="onvif-dialog">
+    <form id="onvif-form">
+      <div class="dialog-head"><div><div class="eyebrow">ONVIF CONNECTION</div><h2>Connect a device</h2></div><button type="button" class="close" id="onvif-close" aria-label="Close">×</button></div>
+      <div class="onvif-fields"><div><label for="onvif-host">Device address</label><input id="onvif-host" required maxlength="255"></div><div><label for="onvif-port">ONVIF port</label><input id="onvif-port" required type="number" min="1" max="65535" value="80"></div></div>
+      <label for="onvif-username">Username</label><input id="onvif-username" autocomplete="username" placeholder="Camera username">
+      <label for="onvif-password">Password</label><input id="onvif-password" type="password" autocomplete="current-password" placeholder="Camera password">
+      <label class="check-label"><input id="onvif-https" type="checkbox"> Use HTTPS for ONVIF requests</label>
+      <p class="privacy-copy">Credentials are sent to the device over your local network and held in app memory only while you choose a stream profile.</p>
+      <p class="form-error" id="onvif-error" role="alert"></p>
+      <div id="onvif-profiles" class="onvif-profiles" hidden></div>
+      <div class="form-actions"><button type="button" class="secondary" id="onvif-cancel">Cancel</button><button type="submit" class="primary" id="onvif-submit">Read stream profiles</button></div>
+    </form>
+  </dialog>
   <script src="/static/app.js"></script>
 </body>
 </html>
