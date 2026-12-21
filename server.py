@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 
 from ai import PerceptionEngine, face_blurrer
+from discovery import discover_onvif
 
 app = FastAPI(title="Open Camera Viewer")
 ROOT = Path(__file__).resolve().parent
@@ -193,6 +194,14 @@ def ai_status() -> dict:
     with _cameras_lock:
         active = any(camera.status.endswith("AI on") for camera in _cameras.values())
     return {"model_installed": installed, "active": active, "message": None if installed else "Install the optional OpenVINO model from models/README.md"}
+
+
+@app.get("/api/discovery")
+def onvif_discovery() -> dict:
+    try:
+        return {"devices": discover_onvif()}
+    except OSError as error:
+        raise HTTPException(status_code=503, detail="Local network discovery is unavailable on this network") from error
 
 
 @app.get("/api/cameras")
