@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Camera Viewer</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="Open Camera Viewer home"><span class="brand-mark">OC</span><span>Open Camera<br><b>Viewer</b></span></a>
+    <div class="section-label">WORKSPACE</div>
+    <button class="nav-item selected"><span>◫</span> Live cameras <span class="nav-count" id="camera-count">0</span></button>
+    <button class="nav-item" id="events-nav"><span>◷</span> AI events</button>
+    <div class="sidebar-note"><span class="pulse"></span> Local session<br><small>Streams and AI stay on this device</small></div>
+    <div class="side-footer">Open source · MIT</div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar"><div><div class="eyebrow">MONITORING</div><h1>Live cameras</h1></div><button class="primary" id="add-open"><span>＋</span> Add camera</button></header>
+    <section class="toolbar"><div class="live-indicator"><i></i> LIVE VIEW</div><div class="layout-note">Local video · person, vehicle and bike alerts</div></section>
+    <div class="ai-banner" id="ai-banner" hidden></div>
+    <section id="camera-grid" class="camera-grid" aria-live="polite"></section>
+    <section class="empty-state" id="empty-state"><div class="empty-icon">◉</div><h2>Your monitoring view starts here</h2><p>Add an RTSP or RTSPS stream from a camera, DVR, or NVR. Credentials remain in memory until you remove the camera or close the app.</p><button class="primary" id="empty-add">＋ Add your first camera</button><div class="empty-tip">DVRs and NVRs often expose one stream URL per channel.</div></section>
+    <section class="events-panel" id="events-panel"><div class="events-head"><div><div class="eyebrow">LOCAL AI</div><h2>Recent events</h2></div><span class="events-retention">Stored in memory · no snapshots saved</span></div><div id="event-list" class="event-list"><div class="events-empty">Connect a camera and install the optional model to start detecting events.</div></div></section>
+  </main>
+
+  <dialog id="add-dialog">
+    <form id="camera-form">
+      <div class="dialog-head"><div><div class="eyebrow">NEW CONNECTION</div><h2>Add a camera</h2></div><button type="button" class="close" id="dialog-close" aria-label="Close">×</button></div>
+      <label for="camera-name">Camera name</label><input id="camera-name" name="name" required maxlength="80" placeholder="Front entrance">
+      <label for="camera-source">RTSP stream URL</label><input id="camera-source" name="source" required type="password" autocomplete="off" placeholder="rtsp://user:password@camera-address/stream">
+      <p class="privacy-copy">The URL is kept in memory while this app is open and is not included in the camera list response.</p>
+      <p class="form-error" id="form-error" role="alert"></p>
+      <div class="form-actions"><button type="button" class="secondary" id="cancel-add">Cancel</button><button type="submit" class="primary" id="submit-camera">Connect stream</button></div>
+    </form>
+  </dialog>
+  <script src="/static/app.js"></script>
+</body>
+</html>
