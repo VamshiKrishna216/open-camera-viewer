@@ -14,7 +14,7 @@ The project is independent and is not affiliated with CP Plus or any camera vend
 - Optionally detect people, vehicles, and bikes with the OpenVINO model described in [models/README.md](models/README.md).
 - Show local detection events with a full-frame or center-area filter. Events are held in memory and no snapshots are saved.
 
-ONVIF discovery, playback, persistent encrypted credential storage, and multi-channel device setup are planned work. Identity matching or face recognition across surveillance feeds is out of scope. ONVIF Profile T is the first discovery target because ONVIF recommends it as the successor to Profile S.
+ONVIF WS-Discovery is implemented for finding devices on the local multicast network. It reports device addresses but does not fetch stream URIs, so camera and DVR/NVR channel paths may still need to be entered manually. Playback, persistent encrypted credential storage, and multi-channel device setup are planned work. Identity matching or face recognition across surveillance feeds is out of scope. Profile T is the planned interoperability target because ONVIF recommends it as Profile S's successor.
 
 This is an early prototype. Use it only on a trusted local machine. The server binds to localhost by default and has no user authentication. Do not expose it to a network or the internet.
 
@@ -30,7 +30,7 @@ python -m pip install -r requirements.txt
 python -m uvicorn server:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000 in a browser. Add a full RTSP stream URL from a camera, DVR, or NVR. Channel URL formats vary by vendor and model. The app currently tests stream access when it starts reading the preview.
+Open http://127.0.0.1:8000 in a browser. Use **Find ONVIF cameras** to look for devices on the same subnet. Discovery can be blocked by Wi-Fi client isolation, firewalls, or multicast settings. Add the full RTSP stream URL from a camera, DVR, or NVR. Channel URL formats vary by vendor and model. The app currently tests stream access when it starts reading the preview.
 
 ## Privacy and handling
 
@@ -45,4 +45,3 @@ Camera streams and credentials remain on the machine running the app. Camera URL
 5. Add event filters, retention settings, and playback support across compatible recorders.
 
 See [docs/feature-map.md](docs/feature-map.md) for the initial feature map.
-
